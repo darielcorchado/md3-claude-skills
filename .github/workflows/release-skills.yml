@@ -1,0 +1,52 @@
+name: Package skills for release
+
+# Builds one .skill file (a zip of the skill's folder) for every top-level
+# folder that contains a SKILL.md, and attaches them to the release.
+#
+# Runs automatically when a release is published. To add the files to an
+# existing release, run it by hand from the Actions tab and enter the tag.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to attach the .skill files to (e.g. v1.1.0)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+
+      - name: Build .skill files
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          found=0
+          for skill_md in */SKILL.md; do
+            [ -e "$skill_md" ] || continue
+            dir="${skill_md%/SKILL.md}"
+            (zip -qr "dist/${dir}.skill" "$dir" -x '*.DS_Store')
+            echo "Packaged ${dir}.skill"
+            found=1
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No skill folders with a SKILL.md were found." >&2
+            exit 1
+          fi
+          ls -l dist
+
+      - name: Attach to the release
+        run: gh release upload "$TAG" dist/*.skill --clobber --repo "$GITHUB_REPOSITORY"
