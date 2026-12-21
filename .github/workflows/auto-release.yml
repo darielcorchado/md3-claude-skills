@@ -1,0 +1,72 @@
+name: Auto release on merge
+
+# Every push to master (including PR merges) creates a new patch release
+# (v1.1.0 -> v1.1.1) with one .skill file per skill folder attached.
+#
+# To merge without releasing, put [skip release] in the merge commit message.
+# For a minor or major bump, publish that release by hand; the next merge
+# continues from it, and the "Package skills for release" workflow attaches
+# the files to the hand-made release.
+
+on:
+  push:
+    branches: [master]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: ${{ !contains(github.event.head_commit.message, '[skip release]') }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the merged commit
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Work out the next version
+        id: version
+        run: |
+          set -euo pipefail
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null || echo "v0.0.0")
+          if [[ ! "$latest" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Latest release tag '$latest' is not in vX.Y.Z form." >&2
+            exit 1
+          fi
+          next="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+          echo "Latest release: $latest -> next: $next"
+          echo "tag=$next" >> "$GITHUB_OUTPUT"
+
+      - name: Build .skill files
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          found=0
+          for skill_md in */SKILL.md; do
+            [ -e "$skill_md" ] || continue
+            dir="${skill_md%/SKILL.md}"
+            (zip -qr "dist/${dir}.skill" "$dir" -x '*.DS_Store')
+            echo "Packaged ${dir}.skill"
+            found=1
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No skill folders with a SKILL.md were found." >&2
+            exit 1
+          fi
+          ls -l dist
+
+      - name: Create the release
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          gh release create "$TAG" dist/*.skill \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "$TAG" \
+            --generate-notes \
+            --latest

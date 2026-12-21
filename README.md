@@ -22,6 +22,8 @@ A curated library of Claude AI skills for **MD3 Digital Solutions Inc**.
 
 ## Publishing a Release
 
-When a release is published, the **Package skills for release** workflow zips every top-level folder that has a `SKILL.md` into a `.skill` file and attaches it to the release automatically.
+Every merge (or push) to `master` creates a new patch release automatically, for example `v1.1.0` → `v1.1.1`, with one `.skill` file per skill attached. This is done by the **Auto release on merge** workflow.
 
-To add the files to a release that already exists, go to **Actions → Package skills for release → Run workflow** and enter the release tag (for example `v1.1.0`).
+- To merge without creating a release, include `[skip release]` in the merge commit message.
+- For a minor or major version (`v1.2.0`, `v2.0.0`), publish that release by hand. The **Package skills for release** workflow attaches the `.skill` files to it, and later merges continue counting from that version.
+- To add the files to an existing release, go to **Actions → Package skills for release → Run workflow** and enter the release tag.
