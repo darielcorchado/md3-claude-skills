@@ -19,3 +19,9 @@ A curated library of Claude AI skills for **MD3 Digital Solutions Inc**.
 
 - **Agency**: MD3 Digital Solutions Inc
 - **Email**: darielcorchado@gmail.com
+
+## Publishing a Release
+
+When a release is published, the **Package skills for release** workflow zips every top-level folder that has a `SKILL.md` into a `.skill` file and attaches it to the release automatically.
+
+To add the files to a release that already exists, go to **Actions → Package skills for release → Run workflow** and enter the release tag (for example `v1.1.0`).
